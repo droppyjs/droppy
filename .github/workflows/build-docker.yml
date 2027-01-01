@@ -47,6 +47,17 @@ jobs:
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v2
 
+      - name: Build image for smoke test
+        uses: docker/build-push-action@v4
+        with:
+          context: .
+          file: Dockerfile-dev
+          load: true
+          tags: droppy:smoke-test
+
+      - name: Smoke test image
+        run: ./scripts/docker-smoke-test.sh droppy:smoke-test
+
       - name: Build and push multi-arch image
         uses: docker/build-push-action@v4
         with:

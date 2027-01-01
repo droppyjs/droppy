@@ -18,14 +18,27 @@ import log from "../log/index.js";
 import paths from "../paths/index.js";
 import svg from "../svg/index.js";
 
-const themesPath = path.join(
-    paths.get().client,
-    "/node_modules/codemirror/theme",
-);
-const modesPath = path.join(
-    paths.get().client,
-    "/node_modules/codemirror/mode",
-);
+// Resolve a path relative to the client package. Dependencies may be hoisted
+// to any parent node_modules, so look upwards from the client like Node does.
+function resolveClientFile(file: string): string {
+    const client = paths.get().client;
+    if (!file.startsWith("node_modules/")) return path.join(client, file);
+
+    let dir = path.resolve(client);
+    while (true) {
+        const candidate = path.join(dir, file);
+        if (fs.existsSync(candidate)) return candidate;
+
+        const parent = path.dirname(dir);
+        if (parent === dir) {
+            throw new Error(`Unable to find ${file} from ${client}`);
+        }
+        dir = parent;
+    }
+}
+
+const themesPath = resolveClientFile("node_modules/codemirror/theme");
+const modesPath = resolveClientFile("node_modules/codemirror/mode");
 const cachePath =
     process.env.DROPPY_CACHE_PATH ??
     path.join(paths.get().homedir, "/.droppy/cache/cache.json");
@@ -172,8 +185,11 @@ const libs = {
     "default-skin.svg": [
         "node_modules/photoswipe/dist/default-skin/default-skin.svg",
     ],
-    "pdf.js": ["node_modules/pdfjs-dist/build/pdf.js"],
-    "pdf.worker.js": ["node_modules/pdfjs-dist/build/pdf.worker.js"],
+    // pdf.js, ES modules which are already minified
+    "pdf.mjs": ["node_modules/pdfjs-dist/legacy/build/pdf.min.mjs"],
+    "pdf.worker.mjs": [
+        "node_modules/pdfjs-dist/legacy/build/pdf.worker.min.mjs",
+    ],
 };
 
 export const load = async (dev: boolean) => {
@@ -250,36 +266,14 @@ async function isCacheFresh(cb: (fresh: boolean) => void) {
         return cb(false);
     }
 
-    const files: string[] = [];
-    for (const type of Object.keys(files)) {
-        files[type].forEach((file) => {
-            if (fs.existsSync(path.join(paths.get().client, file))) {
-                files.push(path.join(paths.get().client, file));
-            } else {
-                files.push(file);
-            }
-        });
-    }
+    const sources = [
+        ...files.css,
+        ...[...files.js, ...files.other, ...Object.values(libs).flat()].map(
+            resolveClientFile,
+        ),
+    ];
 
-    for (const file of Object.keys(libs)) {
-        if (typeof libs[file] === "string") {
-            if (fs.existsSync(path.join(paths.get().client, libs[file]))) {
-                files.push(path.join(paths.get().client, libs[file]));
-            } else {
-                files.push(libs[file]);
-            }
-        } else {
-            libs[file].forEach((file) => {
-                if (fs.existsSync(path.join(paths.get().client, file))) {
-                    files.push(path.join(paths.get().client, file));
-                } else {
-                    files.push(file);
-                }
-            });
-        }
-    }
-
-    const fileStats = await Promise.all(files.map((file) => stat(file)));
+    const fileStats = await Promise.all(sources.map((file) => stat(file)));
     const times = fileStats.map((stat) => stat.mtime.getTime());
     cb(stats.mtime.getTime() >= Math.max(...times));
 }
@@ -378,10 +372,7 @@ async function readModes() {
     // parse meta.js from CM for supported modes
     const js = String(
         await readFile(
-            path.join(
-                paths.get().client,
-                "/node_modules/codemirror/mode/meta.js",
-            ),
+            resolveClientFile("node_modules/codemirror/mode/meta.js"),
         ),
     );
 
@@ -410,7 +401,7 @@ async function readLibs() {
         lib[dest] = Buffer.concat(
             await Promise.all(
                 files.map((file) => {
-                    return readFile(path.join(paths.get().client, file));
+                    return readFile(resolveClientFile(file));
                 }),
             ),
         );
@@ -501,11 +492,7 @@ function templates() {
 export const compileJS = async () => {
     let js = "";
     files.js.forEach((file) => {
-        if (fs.existsSync(path.join(paths.get().client, file))) {
-            js += `${fs.readFileSync(path.join(paths.get().client, file), "utf8")};`;
-        } else {
-            js += `${fs.readFileSync(file, "utf8")};`;
-        }
+        js += `${fs.readFileSync(resolveClientFile(file), "utf8")};`;
     });
 
     // Add templates

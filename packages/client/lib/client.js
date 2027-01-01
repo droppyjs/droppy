@@ -2524,8 +2524,12 @@ function loadMedia(view, files) {
 function initPDF(container) {
     const quality = 8; // TODO: config option
 
-    loadScript("pdf-js", "!/res/lib/pdf.js").then(() => {
-        pdfjsLib.GlobalWorkerOptions.workerSrc = "!/res/lib/pdf.worker.js";
+    // import() resolves relative to this script, so use absolute URLs
+    const libUrl = (file) =>
+        new URL(`!/res/lib/${file}`, document.baseURI).href;
+
+    import(libUrl("pdf.mjs")).then((pdfjsLib) => {
+        pdfjsLib.GlobalWorkerOptions.workerSrc = libUrl("pdf.worker.mjs");
         pdfjsLib.getDocument(container.data("src")).promise.then((pdf) => {
             const availableWidth = container[0].parentNode.clientWidth;
             const availableHeight = container[0].parentNode.clientHeight;

@@ -616,7 +616,7 @@ export class FilesystemStorageProvider
             const f = this.dirs[path.dirname(file)].files[path.basename(file)];
             const mtime = Math.round(f.mtime / 1e3);
             const name = relativePaths
-                ? path.relative(base, file)
+                ? path.posix.relative(base, file)
                 : path.basename(file);
             entries[name] = {
                 name,
@@ -631,7 +631,7 @@ export class FilesystemStorageProvider
                 const d = this.dirs[folder];
                 const mtime = Math.round(d.meta.mtime / 1e3);
                 const name = relativePaths
-                    ? path.relative(base, folder)
+                    ? path.posix.relative(base, folder)
                     : path.basename(folder);
                 entries[name] = {
                     name,

@@ -532,7 +532,7 @@ function sendMessage(vId, type, data) {
 
 function hasActiveSearch(view, folder, query) {
     const search = view[0].activeSearch;
-    if (!search?.query) return false;
+    if (!search || !search.query) return false;
     if (folder !== undefined && search.folder !== folder) return false;
     if (query !== undefined && search.query !== query) return false;
     return true;
@@ -2176,7 +2176,7 @@ function saveFile(text, filename) {
 }
 
 function clearSearch(view, options) {
-    if (!options?.keepState) view[0].activeSearch = null;
+    if (!(options && options.keepState)) view[0].activeSearch = null;
     if (!view.find(".search-input").is(":focus")) {
         view.find(".search").removeClass("toggled-on").addClass("toggled-off");
         view.find(".search input")[0].value = null;

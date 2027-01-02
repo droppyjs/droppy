@@ -18,3 +18,5 @@ jobs:
       - run: corepack enable
       - run: yarn
       - run: yarn test
+      - run: yarn build
+        if: runner.os != 'Windows'

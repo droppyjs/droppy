@@ -23,7 +23,7 @@ export default createCommand<SearchMessage>(
             vId,
             folder: dir,
             query,
-            results: await storage.search(query, dir),
+            results: await storage.search(dir, query),
         });
     },
 );
